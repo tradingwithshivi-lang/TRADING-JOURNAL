@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trade Journal</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#12303B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Journal">
+<link rel="apple-touch-icon" href="icon-192.png">
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Instrument+Sans:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#F2F5F6;--sf:#FFFFFF;--ink:#12303B;--mut:#5C7480;--ln:#D9E2E6;--gain:#1B7F5C;--loss:#C23B35;--onink:#FFFFFF;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E1A20;--sf:#15262E;--ink:#E4EEF1;--mut:#8FA6B0;--ln:#25404B;--gain:#4CC49A;--loss:#F07A72;--onink:#0E1A20;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0E1A20;--sf:#15262E;--ink:#E4EEF1;--mut:#8FA6B0;--ln:#25404B;--gain:#4CC49A;--loss:#F07A72;--onink:#0E1A20;color-scheme:dark}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.5 "Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:880px;margin:0 auto;padding:20px 16px 48px}
+h1,h2{font-family:"Bricolage Grotesque","Instrument Sans",system-ui,sans-serif;margin:0;letter-spacing:-.01em}
+h1{font-size:28px}h2{font-size:18px;margin-bottom:12px}
+.sub{color:var(--mut);margin:4px 0 20px}
+.card{background:var(--sf);border:1px solid var(--ln);border-radius:10px;padding:16px;margin-bottom:16px}
+.hero{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px}
+.big{font:700 40px/1.1 "Bricolage Grotesque",system-ui,sans-serif}
+.pos{color:var(--gain)}.neg{color:var(--loss)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-top:16px}
+.stat span{display:block;color:var(--mut);font-size:13px}
+.stat b{font-size:18px;font-weight:600}
+svg.chart{width:100%;height:auto;display:block;margin-top:12px}
+.empty{color:var(--mut);padding:24px 0;text-align:center}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--ln);border-radius:6px;padding:8px 10px;min-width:0;width:100%}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.wide{grid-column:1/-1}
+button{font:600 15px "Instrument Sans",system-ui,sans-serif;cursor:pointer;border-radius:6px;border:1px solid var(--ink);padding:9px 16px;background:var(--ink);color:var(--onink)}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--ln);padding:4px 10px;font-size:13px;font-weight:500}
+button.ghost.sure{color:var(--loss);border-color:var(--loss)}
+.err{color:var(--loss);font-size:13px;min-height:18px;grid-column:1/-1;margin:0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--ln);white-space:nowrap;font-size:14px}
+th{color:var(--mut);font-weight:500;font-size:13px}
+td.num,th.num{text-align:right}
+.tag{color:var(--mut)}
+.setups{display:grid;gap:8px}
+.setups div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--ln);padding-bottom:8px}
+.note{color:var(--mut);font-size:13px;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>Trade journal</h1>
+<p class="sub">Log each trade, see what is working. Your data stays in this browser.</p>
+
+<section class="card" aria-label="Summary">
+  <div class="hero"><div class="big" id="net">₹0</div><div class="sub" style="margin:0" id="count">No trades yet</div></div>
+  <div id="chartBox"></div>
+  <div class="stats" id="stats"></div>
+</section>
+
+<section class="card" aria-label="Add trade">
+  <h2>Add a trade</h2>
+  <form id="f" novalidate>
+    <label>Date<input type="date" id="date" required></label>
+    <label>Symbol<input id="sym" placeholder="NIFTY, RELIANCE" autocapitalize="characters" required></label>
+    <label>Side<select id="side"><option value="long">Long (buy first)</option><option value="short">Short (sell first)</option></select></label>
+    <label>Quantity<input type="number" id="qty" min="0" step="any" inputmode="decimal" required></label>
+    <label>Entry price<input type="number" id="ent" min="0" step="any" inputmode="decimal" required></label>
+    <label>Exit price<input type="number" id="ext" min="0" step="any" inputmode="decimal" required></label>
+    <label>Stop-loss price (optional)<input type="number" id="stp" min="0" step="any" inputmode="decimal"></label>
+    <label>Fees and charges<input type="number" id="fee" min="0" step="any" inputmode="decimal" value="0"></label>
+    <label>Setup<input id="tag" placeholder="Breakout, Pullback"></label>
+    <label class="wide">Notes<textarea id="note" rows="2" placeholder="Why did you take it? What would you change?"></textarea></label>
+    <p class="err" id="err" role="alert"></p>
+    <div class="wide"><button type="submit">Save trade</button></div>
+  </form>
+</section>
+
+<section class="card" aria-label="Setups">
+  <h2>Results by setup</h2>
+  <div id="setups" class="setups"></div>
+</section>
+
+<section class="card" aria-label="Trades">
+  <h2>All trades</h2>
+  <div class="scroll" id="list"></div>
+  <p class="note">R is profit or loss divided by the amount you risked at your stop. It shows only for trades with a stop-loss.</p>
+</section>
+</main>
+
+<script>
+(function(){
+var KEY="tj:trades",trades=[],pending=null,timer=null;
+var $=function(i){return document.getElementById(i)};
+var nf=new Intl.NumberFormat("en-IN",{maximumFractionDigits:2});
+function money(v){return (v<0?"-":"")+"₹"+nf.format(Math.abs(v))}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function load(){try{var r=localStorage.getItem(KEY);trades=r?JSON.parse(r):[];if(!Array.isArray(trades))trades=[]}catch(e){trades=[]}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(trades))}catch(e){}}
+function calc(t){
+  var g=(t.side==="long"?t.ext-t.ent:t.ent-t.ext)*t.qty,p=g-(t.fee||0),r=null;
+  if(t.stp){var risk=Math.abs(t.ent-t.stp)*t.qty;if(risk>0)r=p/risk}
+  return {pnl:p,r:r}
+}
+function sorted(){return trades.slice().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:a.id-b.id})}
+function chart(eq){
+  if(eq.length<3){return '<p class="empty">Log at least two trades to see your equity curve.</p>'}
+  var W=600,H=170,P=8,mn=Math.min.apply(null,eq),mx=Math.max.apply(null,eq);
+  if(mn===mx){mn-=1;mx+=1}
+  var X=function(i){return P+i*(W-2*P)/(eq.length-1)},Y=function(v){return H-P-(v-mn)*(H-2*P)/(mx-mn)};
+  var pts=eq.map(function(v,i){return X(i).toFixed(1)+","+Y(v).toFixed(1)}).join(" ");
+  var z=Y(0);
+  var line=(z>0&&z<H)?'<line x1="0" x2="'+W+'" y1="'+z+'" y2="'+z+'" stroke="var(--ln)" stroke-dasharray="4 4"/>':'';
+  var last=eq[eq.length-1];
+  return '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Equity curve">'+line+'<polyline points="'+pts+'" fill="none" stroke="'+(last>=0?'var(--gain)':'var(--loss)')+'" stroke-width="2.5" stroke-linejoin="round"/></svg>';
+}
+function render(){
+  var s=sorted(),n=s.length,net=0,wins=0,gw=0,gl=0,eq=[0],peak=0,dd=0,rs=[],by={};
+  s.forEach(function(t){
+    var c=calc(t);t.pnl=c.pnl;t.r=c.r;net+=c.pnl;eq.push(net);
+    if(c.pnl>0){wins++;gw+=c.pnl}else if(c.pnl<0){gl+=-c.pnl}
+    if(net>peak)peak=net;if(peak-net>dd)dd=peak-net;
+    if(c.r!==null)rs.push(c.r);
+    var k=(t.tag||"").trim()||"No setup";by[k]=by[k]||{n:0,w:0,p:0};by[k].n++;by[k].p+=c.pnl;if(c.pnl>0)by[k].w++;
+  });
+  var big=$("net");big.textContent=money(net);big.className="big "+(net>0?"pos":net<0?"neg":"");
+  $("count").textContent=n?n+(n===1?" trade":" trades")+" logged":"No trades yet";
+  $("chartBox").innerHTML=chart(eq);
+  var losses=s.filter(function(t){return t.pnl<0}).length,lw=n-wins-losses;
+  var aw=wins?gw/wins:0,al=losses?gl/losses:0;
+  var items=[["Win rate",n?Math.round(wins/n*100)+"%":"–"],["Profit factor",gl>0?nf.format(gw/gl):(gw>0?"No losses":"–")],["Average win",wins?money(aw):"–"],["Average loss",losses?money(-al):"–"],["Average R",rs.length?nf.format(rs.reduce(function(a,b){return a+b},0)/rs.length)+"R":"–"],["Max drawdown",n?money(-dd):"–"]];
+  $("stats").innerHTML=items.map(function(i){return '<div class="stat"><span>'+i[0]+'</span><b>'+i[1]+'</b></div>'}).join("");
+  var keys=Object.keys(by).sort(function(a,b){return by[b].p-by[a].p});
+  $("setups").innerHTML=keys.length?keys.map(function(k){var o=by[k];return '<div><span>'+esc(k)+' <span class="tag">('+o.n+(o.n===1?' trade, ':' trades, ')+Math.round(o.w/o.n*100)+'% won)</span></span><b class="'+(o.p>0?'pos':o.p<0?'neg':'')+'">'+money(o.p)+'</b></div>'}).join(""):'<p class="empty">Add a setup name to your trades to compare them here.</p>';
+  if(!n){$("list").innerHTML='<p class="empty">No trades yet. Fill in the form above and select Save trade.</p>';return}
+  var rows=s.slice().reverse().map(function(t){
+    return '<tr><td>'+esc(t.date)+'</td><td>'+esc(t.sym)+'</td><td>'+(t.side==="long"?"Long":"Short")+'</td><td class="num">'+nf.format(t.qty)+'</td><td class="num">'+nf.format(t.ent)+' → '+nf.format(t.ext)+'</td><td class="num '+(t.pnl>0?'pos':t.pnl<0?'neg':'')+'">'+money(t.pnl)+'</td><td class="num">'+(t.r===null?'–':nf.format(t.r)+'R')+'</td><td class="tag">'+esc(t.tag||"")+(t.note?' · '+esc(t.note):'')+'</td><td><button class="ghost'+(pending===t.id?' sure':'')+'" data-id="'+t.id+'">'+(pending===t.id?'Confirm delete':'Delete')+'</button></td></tr>';
+  }).join("");
+  $("list").innerHTML='<table><thead><tr><th>Date</th><th>Symbol</th><th>Side</th><th class="num">Qty</th><th class="num">Entry → exit</th><th class="num">Net P&amp;L</th><th class="num">R</th><th>Setup and notes</th><th></th></tr></thead><tbody>'+rows+'</tbody></table>';
+}
+$("list").addEventListener("click",function(e){
+  var b=e.target.closest("button[data-id]");if(!b)return;var id=+b.getAttribute("data-id");
+  clearTimeout(timer);
+  if(pending===id){trades=trades.filter(function(t){return t.id!==id});pending=null;save()}
+  else{pending=id;timer=setTimeout(function(){pending=null;render()},4000)}
+  render();
+});
+$("f").addEventListener("submit",function(e){
+  e.preventDefault();
+  var v=function(i){return $(i).value.trim()},num=function(i){return parseFloat($(i).value)};
+  var t={id:Date.now(),date:v("date"),sym:v("sym").toUpperCase(),side:v("side"),qty:num("qty"),ent:num("ent"),ext:num("ext"),stp:num("stp")||0,fee:num("fee")||0,tag:v("tag"),note:v("note")};
+  var m="";
+  if(!t.date)m="Enter the trade date.";
+  else if(!t.sym)m="Enter the symbol you traded.";
+  else if(!(t.qty>0))m="Quantity must be greater than 0.";
+  else if(!(t.ent>0)||!(t.ext>0))m="Entry and exit prices must be greater than 0.";
+  else if(t.stp&&((t.side==="long"&&t.stp>=t.ent)||(t.side==="short"&&t.stp<=t.ent)))m=t.side==="long"?"For a long trade, the stop-loss must be below your entry price.":"For a short trade, the stop-loss must be above your entry price.";
+  $("err").textContent=m;if(m)return;
+  trades.push(t);save();
+  ["sym","qty","ent","ext","stp","tag","note"].forEach(function(i){$(i).value=""});$("fee").value="0";
+  render();
+});
+$("date").value=new Date().toISOString().slice(0,10);
+load();render();
+})();
+</script>
+<script>
+if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}
+</script>
+</body>
+</html>
