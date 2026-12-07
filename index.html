@@ -49,12 +49,21 @@ td.num,th.num{text-align:right}
 .setups{display:grid;gap:8px}
 .setups div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--ln);padding-bottom:8px}
 .note{color:var(--mut);font-size:13px;margin-top:8px}
+.card[hidden],button[hidden]{display:none}
+.inst{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;border-color:var(--ink)}
+.inst p{margin:0;flex:1 1 220px}
 </style>
 </head>
 <body>
 <main>
 <h1>Trade journal</h1>
 <p class="sub">Log each trade, see what is working. Your data stays in this browser.</p>
+
+<section class="card inst" id="install" hidden aria-label="Install app">
+  <p id="itxt"></p>
+  <button type="button" id="ibtn" hidden>Install app</button>
+  <button type="button" class="ghost" id="ihide">Not now</button>
+</section>
 
 <section class="card" aria-label="Summary">
   <div class="hero"><div class="big" id="net">₹0</div><div class="sub" style="margin:0" id="count">No trades yet</div></div>
@@ -166,6 +175,25 @@ $("f").addEventListener("submit",function(e){
 });
 $("date").value=new Date().toISOString().slice(0,10);
 load();render();
+})();
+</script>
+<script>
+(function(){
+var box=document.getElementById("install"),txt=document.getElementById("itxt"),btn=document.getElementById("ibtn"),dp=null;
+function standalone(){return (window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true}
+function skipped(){try{return localStorage.getItem("tj:noinstall")==="1"}catch(e){return false}}
+function hide(){box.hidden=true}
+if(standalone()||skipped())return;
+document.getElementById("ihide").onclick=function(){hide();try{localStorage.setItem("tj:noinstall","1")}catch(e){}};
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();dp=e;txt.textContent="Install Trade Journal on this device for one-tap access and offline use.";btn.hidden=false;box.hidden=false});
+btn.onclick=function(){if(!dp)return;dp.prompt();dp.userChoice.then(function(){dp=null;hide()})};
+window.addEventListener("appinstalled",hide);
+var ua=navigator.userAgent,ios=/iphone|ipad|ipod/i.test(ua);
+if(ios){
+  var safari=!/crios|fxios|edgios|instagram|fban|fbav/i.test(ua);
+  txt.textContent=safari?"To install: tap the Share button at the bottom of Safari, then choose Add to Home Screen.":"To install on iPhone, open this link in Safari, then tap Share and Add to Home Screen.";
+  box.hidden=false;
+}
 })();
 </script>
 <script>
